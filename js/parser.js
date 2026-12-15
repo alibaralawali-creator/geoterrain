@@ -15,13 +15,13 @@
 
   const num = s => parseFloat(String(s).replace(',', '.'));
 
-  /* DMS / DM : hémisphère avant ou après. Ex: N 13°28'05,8"  |  13°28'05.8"N  |  E. 007°04'43,3" */
+  /* DMS / DM : hémisphère avant ou après. Ex: N 13°30'00,0"  |  13°30'00.0"N  |  E. 007°07'08,9" */
   const DMS_RE = /(?:([NSEWO])\s*[.:]?\s*\.?\s*)?(-?\d{1,3})\s*°\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:'\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*"?)?)?\s*([NSEWO](?![a-z]))?/gi;
   /* Degrés décimaux en paire : 13.468278, 7.078694 */
   const DEC_PAIR_RE = /(?:^|[^\d.])([NS]?\s*-?\d{1,2}[.,]\d{3,})\s*[°]?\s*[NS]?\s*[,;\s\/]\s*([EWO]?\s*-?\d{1,3}[.,]\d{3,})/i;
   /* Degré décimal seul avec hémisphère : N 13.468278 */
   const DEC_ONE_RE = /^([NSEWO])\s*[.:]?\s*(-?\d{1,3}[.,]\d{3,})\s*°?$/i;
-  /* UTM : 0292014/1489734  |  E=292014 N=1489734  |  X 292014 Y 1489734 */
+  /* UTM : 0296420/1493210  |  E=296420 N=1493210  |  X 296420 Y 1493210 */
   const UTM_RE = /(\d{5,7}(?:[.,]\d+)?)\s*(?:m\b)?\s*[\/;,\s|]\s*(?:[NYny]\s*[=:]?\s*)?(\d{6,8}(?:[.,]\d+)?)/;
   const UTM_ZONE_RE = /\b(\d{1,2})\s*([C-HJ-NP-X])\b/i;
   const LABEL_RE = /^(?:borne|point|pt|sommet|b|p|s)?\s*([A-Z]{1,2}\d{0,3}|\d{1,3})\s*[:.\-)]?\s*$/i;
@@ -133,7 +133,7 @@
         else { parcel = { name, points: [], _named: true }; parcels.push(parcel); }
         return;
       }
-      warnings.push(`Ligne ${idx + 1} non reconnue : « ${raw.trim()} »`);
+      warnings.push({ line: idx + 1, text: raw.trim() });
     });
     flush();
     const result = parcels.filter(p => p.points.length).map(p => ({ name: p.name, points: p.points }));

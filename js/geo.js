@@ -47,11 +47,13 @@
     if (s >= 60) { s = 0; m++; } if (m >= 60) { m = 0; d++; }
     return { sign, d, m, s };
   }
+  let DEC = ',';
+  function setDecimal(c) { DEC = c; }
   function fmtDMS(v, isLat) {
     const p = dmsParts(v);
     const h = isLat ? (p.sign < 0 ? 'S' : 'N') : (p.sign < 0 ? 'W' : 'E');
     const dd = isLat ? String(p.d).padStart(2, '0') : String(p.d).padStart(3, '0');
-    return `${h} ${dd}°${String(p.m).padStart(2, '0')}'${p.s.toFixed(1).padStart(4, '0').replace('.', ',')}"`;
+    return `${h} ${dd}°${String(p.m).padStart(2, '0')}'${p.s.toFixed(1).padStart(4, '0').replace('.', DEC)}"`;
   }
 
   const dist = (a, b) => Math.hypot(b.e - a.e, b.n - a.n);
@@ -141,6 +143,7 @@
   }
   const ORIENT = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest', 'Ouest', 'Nord-Ouest'];
   function orientName(g) { return ORIENT[Math.round(g / 45) % 8]; }
+  function orientIndex(g) { return Math.round(g / 45) % 8; }
 
   /* Analyse complète d'une parcelle (P = points avec e,n) */
   function analyse(P) {
@@ -166,5 +169,5 @@
   }
 
   global.Geo = { toUTM, fromUTM, zoneFromLon, fmtDMS, dmsParts, dist, bearing, signedArea, perimeter, centroid,
-    selfIntersections, interiorAngles, pointInPoly, polyMinDist, polysOverlap, overlapArea, areaSigma, haACa, orientName, analyse };
+    selfIntersections, interiorAngles, pointInPoly, polyMinDist, polysOverlap, overlapArea, areaSigma, haACa, orientName, orientIndex, setDecimal, analyse };
 })(typeof window !== 'undefined' ? window : globalThis);
