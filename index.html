@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GéoTerrain — Levés & parcelles</title>
+<meta name="description" content="Visualiser des bornes sur carte satellite, calculer superficies et générer un rapport de levé topographique PDF.">
+<meta name="theme-color" content="#1f3a2e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="30" height="30">
+    <div><strong>GéoTerrain</strong><span>Levés · parcelles · rapports</span></div>
+  </div>
+  <div class="top-actions">
+    <button class="btn primary" id="btnPdf" title="Générer le rapport PDF">📄 <span class="hide-sm">Rapport </span>PDF</button>
+    <button class="btn ghost" id="btnMenu" title="Plus d'options" aria-label="Menu">⋮</button>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <button data-act="kml">🌍 Exporter KML (Google Earth)</button>
+    <button data-act="geojson">🗺️ Exporter GeoJSON</button>
+    <button data-act="csv">📊 Exporter CSV (Excel)</button>
+    <button data-act="save">💾 Enregistrer le projet (.json)</button>
+    <button data-act="open">📂 Ouvrir un projet / KML</button>
+    <button data-act="example">🧪 Charger un exemple</button>
+    <button data-act="new" class="danger">🗑️ Nouveau projet (tout effacer)</button>
+  </div>
+  <input type="file" id="fileOpen" accept=".json,.kml,.geojson,.txt,.csv" hidden>
+</header>
+
+<main class="layout">
+  <section class="panel" id="panel">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="saisie">Saisie</button>
+      <button class="tab" data-tab="analyse">Analyse</button>
+      <button class="tab" data-tab="projet">Projet</button>
+    </nav>
+
+    <!-- SAISIE -->
+    <div class="tabpane active" id="tab-saisie">
+      <details class="card" id="pasteCard" open>
+        <summary>📋 Coller une liste de coordonnées</summary>
+        <p class="hint">Collez la liste telle quelle (WhatsApp, SMS, notes…). Noms de terrains, bornes A, B, C…, coordonnées en <b>degrés-minutes-secondes</b>, <b>décimales</b> ou <b>UTM</b>. Les petites fautes (<code>*</code> au lieu de <code>°</code>, virgules, points parasites) sont corrigées automatiquement.</p>
+        <textarea id="pasteText" rows="8" placeholder="TERRAIN 1&#10;A&#10;N 13*28'05,8&quot;&#10;E 007*04'43,3&quot;&#10;UTM&#10;0292014/1489734&#10;B&#10;…"></textarea>
+        <div class="row">
+          <button class="btn primary" id="btnParse">Analyser et placer sur la carte</button>
+          <label class="chk"><input type="checkbox" id="pasteReplace"> Remplacer l'existant</label>
+        </div>
+        <div id="parseMsg" class="msg" hidden></div>
+      </details>
+
+      <details class="card" id="manualCard">
+        <summary>✍️ Ajouter un point manuellement</summary>
+        <div class="grid2">
+          <label>Parcelle
+            <select id="mParcel"></select>
+          </label>
+          <label>Nom de la borne
+            <input id="mLabel" placeholder="auto (A, B, C…)" maxlength="12">
+          </label>
+        </div>
+        <div class="seg" id="mMode">
+          <button data-m="dms" class="on">DMS</button><button data-m="dec">Décimal</button><button data-m="utm">UTM</button>
+        </div>
+        <div class="mfields" data-m="dms">
+          <div class="dmsrow"><span>Lat.</span><select id="dLatH"><option>N</option><option>S</option></select><input id="dLatD" inputmode="numeric" placeholder="°"><input id="dLatM" inputmode="numeric" placeholder="'"><input id="dLatS" inputmode="decimal" placeholder="&quot;"></div>
+          <div class="dmsrow"><span>Long.</span><select id="dLonH"><option>E</option><option>W</option></select><input id="dLonD" inputmode="numeric" placeholder="°"><input id="dLonM" inputmode="numeric" placeholder="'"><input id="dLonS" inputmode="decimal" placeholder="&quot;"></div>
+        </div>
+        <div class="mfields grid2" data-m="dec" hidden>
+          <label>Latitude<input id="cLat" inputmode="decimal" placeholder="13.468278"></label>
+          <label>Longitude<input id="cLon" inputmode="decimal" placeholder="7.078694"></label>
+        </div>
+        <div class="mfields grid2" data-m="utm" hidden>
+          <label>X (Est)<input id="uE" inputmode="decimal" placeholder="292014"></label>
+          <label>Y (Nord)<input id="uN" inputmode="decimal" placeholder="1489734"></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btnAddPt">Ajouter le point</button>
+          <button class="btn" id="btnNewParcel">+ Nouvelle parcelle</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="clickAdd"> Ajouter des points en touchant la carte</label>
+      </details>
+
+      <div id="parcelList"></div>
+      <div class="empty" id="emptyState">
+        <p>Aucune parcelle pour l'instant.</p>
+        <p class="hint">Collez une liste ci-dessus, ajoutez des points à la main, ou <a href="#" id="lnkExample">chargez un exemple</a>.</p>
+      </div>
+    </div>
+
+    <!-- ANALYSE -->
+    <div class="tabpane" id="tab-analyse">
+      <div id="analyseOut"></div>
+    </div>
+
+    <!-- PROJET -->
+    <div class="tabpane" id="tab-projet">
+      <div class="card">
+        <h3>Informations du rapport</h3>
+        <label>Titre du projet<input id="pTitle" placeholder="Délimitation de terrains"></label>
+        <label>Localité / Site<input id="pPlace" placeholder="Maradi, Niger"></label>
+        <label>Demandeur / Client<input id="pClient" placeholder="Nom du propriétaire"></label>
+        <label>Opérateur<input id="pOperator" placeholder="Nom, Géologue"></label>
+        <div class="grid2">
+          <label>Date du levé<input id="pDate" type="date"></label>
+          <label>Référence<input id="pRef" placeholder="GT-2026-001"></label>
+        </div>
+        <label>Instrument / méthode<input id="pMethod" placeholder="GPS de poche (Garmin…), précision ± 3 m"></label>
+        <label>Observations<textarea id="pNotes" rows="3" placeholder="Remarques à faire figurer dans le rapport"></textarea></label>
+      </div>
+      <div class="card">
+        <h3>Système de coordonnées</h3>
+        <div class="grid2">
+          <label>Zone UTM
+            <select id="sZone"></select>
+          </label>
+          <label>Hémisphère
+            <select id="sHemi"><option value="N">Nord</option><option value="S">Sud</option></select>
+          </label>
+        </div>
+        <label>Coordonnées de référence pour les calculs
+          <select id="sRef">
+            <option value="utm">UTM (recommandé, au mètre)</option>
+            <option value="geo">Géographiques (DMS / décimal)</option>
+          </select>
+        </label>
+        <div class="grid2">
+          <label>Tolérance DMS ↔ UTM (m)
+            <input id="sTol" type="number" min="1" max="100" step="1" value="5">
+          </label>
+          <label>Précision GPS (± m)
+            <input id="sPrec" type="number" min="0.01" max="50" step="0.5" value="3">
+          </label>
+        </div>
+        <p class="hint">Datum WGS 84. La zone est détectée automatiquement à partir des longitudes (Niger : zones 31 à 33 ; Maradi : 32 N).</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="mapwrap" id="mapwrap">
+    <div id="map"></div>
+    <div class="mapbar">
+      <button class="mbtn" id="btnFit" title="Voir toutes les parcelles">⤢</button>
+      <button class="mbtn" id="btnLocate" title="Ma position">◎</button>
+      <button class="mbtn" id="btnLengths" title="Afficher les longueurs des côtés">↔</button>
+      <button class="mbtn" id="btnMeasure" title="Mesurer une distance">📏</button>
+    </div>
+    <div class="coordbox" id="coordbox"></div>
+    <div class="measurebox" id="measurebox" hidden></div>
+  </section>
+</main>
+
+<nav class="bottomnav">
+  <button data-view="saisie" class="on">✍️<span>Saisie</span></button>
+  <button data-view="map">🗺️<span>Carte</span></button>
+  <button data-view="analyse">📐<span>Analyse</span></button>
+  <button data-view="projet">⚙️<span>Projet</span></button>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+<div class="overlay" id="overlay" hidden><div class="spinner"></div><p id="overlayMsg">Génération du rapport…</p></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+<script src="js/geo.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/pdf.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
